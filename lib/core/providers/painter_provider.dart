@@ -20,26 +20,25 @@ import 'package:drawly/features/painter/widgets/color_picker_overlay.dart';
 class PainterProvider extends ChangeNotifier {
   static const double _defaultStrokeWidth = 4.0;
   static const int _maxBase64Length = 700000; // лимита в Firestore 1MB
-  
+
   final _imagePicker = ImagePicker();
   final paletteKey = GlobalKey();
   final brushKey = GlobalKey();
 
-  
   ImagePainterController _controller = ImagePainterController(
     color: Colors.black,
     strokeWidth: _defaultStrokeWidth,
     mode: PaintMode.freeStyle,
     fill: true,
   );
-  
+
   Color _currentColor = Colors.black;
   double _currentStrokeWidth = _defaultStrokeWidth;
   File? _backgroundFile;
   Uint8List? _initialImageBytes;
   bool _isSaving = false;
   OverlayEntry? _overlay;
-  
+
   ImagePainterController get controller => _controller;
   File? get backgroundFile => _backgroundFile;
   Uint8List? get initialImageBytes => _initialImageBytes;
@@ -103,34 +102,38 @@ class PainterProvider extends ChangeNotifier {
 
   Future<void> createWhiteCanvas(double width, double height) async {
     if (_backgroundFile != null) return;
-    
+
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
     final paint = Paint()..color = Colors.white;
     canvas.drawRect(Rect.fromLTWH(0, 0, width, height), paint);
-    
+
     final picture = recorder.endRecording();
     final img = await picture.toImage(width.toInt(), height.toInt());
     final byteData = await img.toByteData(format: ui.ImageByteFormat.png);
-    
+
     if (byteData != null) {
       final bytes = byteData.buffer.asUint8List();
       final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/white_canvas_${DateTime.now().millisecondsSinceEpoch}.png');
+      final file = File(
+        '${dir.path}/white_canvas_${DateTime.now().millisecondsSinceEpoch}.png',
+      );
       await file.writeAsBytes(bytes);
-      
+
       _backgroundFile = file;
       _recreateController();
       notifyListeners();
     }
   }
 
-  // Загрузка изображение из байтов 
+  // Загрузка изображение из байтов
   Future<void> loadFromBytes(Uint8List bytes) async {
     final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/edit_${DateTime.now().millisecondsSinceEpoch}.png');
+    final file = File(
+      '${dir.path}/edit_${DateTime.now().millisecondsSinceEpoch}.png',
+    );
     await file.writeAsBytes(bytes);
-    
+
     _backgroundFile = file;
     _initialImageBytes = bytes;
     _recreateController();
@@ -164,7 +167,7 @@ class PainterProvider extends ChangeNotifier {
   Future<void> pickImageFromGallery() async {
     final file = await _imagePicker.pickImage(source: ImageSource.gallery);
     if (file == null) return;
-    
+
     _backgroundFile = File(file.path);
     _recreateController();
     notifyListeners();
@@ -183,18 +186,14 @@ class PainterProvider extends ChangeNotifier {
   Future<void> shareImage() async {
     final bytes = await exportImage();
     if (bytes == null) {
-      debugPrint('shareImage: bytes is null');
       return;
     }
 
     final file = await _writeTempFile(bytes);
     if (file == null) {
-      debugPrint('shareImage: file is null');
       return;
     }
 
-    debugPrint('shareImage: sharing file ${file.path}');
-    
     try {
       ShareParams params = ShareParams(
         text: 'Моё изображение',
@@ -202,7 +201,6 @@ class PainterProvider extends ChangeNotifier {
       );
       await SharePlus.instance.share(params);
     } catch (e) {
-      debugPrint('shareImage error: $e');
       await _saveToGallery(bytes);
     }
   }
@@ -210,25 +208,17 @@ class PainterProvider extends ChangeNotifier {
   // сохранение изображения
   Future<void> saveImage() async {
     if (_isSaving) return;
-    
-    debugPrint('saveImage: starting...');
-    
+
     final bytes = await exportImage();
     if (bytes == null) {
-      debugPrint('saveImage: bytes is null');
       return;
     }
-    
-    debugPrint('saveImage: got ${bytes.length} bytes');
 
     _isSaving = true;
     notifyListeners();
 
     try {
       await _performSave(bytes);
-    } catch (e, stack) {
-      debugPrint('saveImage error: $e');
-      debugPrint('saveImage stack: $stack');
     } finally {
       _isSaving = false;
       notifyListeners();
@@ -262,101 +252,84 @@ class PainterProvider extends ChangeNotifier {
   Future<void> _performSave(Uint8List bytes) async {
     final file = await _writeTempFile(bytes);
     if (file == null) {
-      debugPrint('saveImage: file is null');
       return;
     }
-    
+
     // сохранение в галерею
-    try {
-      debugPrint('saveImage: saving to gallery...');
-      await _saveToGallery(bytes);
-      debugPrint('saveImage: saved to gallery');
-    } catch (e) {
-      debugPrint('saveImage: gallery save failed (expected on simulator): $e');
-    }
+    await _saveToGallery(bytes);
 
     // сохранение в Firestore
     await _saveToFirestore(bytes);
-    
+
     // показ уведомления
-    debugPrint('saveImage: showing notification...');
     await NotificationService.showSavedNotification();
-    debugPrint('saveImage: DONE!');
   }
 
   // сохранение изображения в Firestore
   Future<void> _saveToFirestore(Uint8List bytes) async {
-    debugPrint('saveImage: saving to Firestore...');
-    
     final user = FirebaseAuth.instance.currentUser;
-    debugPrint('saveImage: current user: ${user?.email ?? "NOT LOGGED IN"}');
-    
+
     if (user == null) {
-      debugPrint('saveImage: ERROR - user not authenticated!');
       return;
     }
-    
+
     final fileName = 'image_${DateTime.now().millisecondsSinceEpoch}.png';
-    
-    try {
-      // сжатие изображения для Firestore
-      var compressedBytes = await _compressImage(bytes, maxWidth: 400);
-      var base64Image = base64Encode(compressedBytes);
-      debugPrint('saveImage: compressed to ${compressedBytes.length} bytes, base64: ${base64Image.length} chars');
-      
-      // продолжение сжатия если всё ещё слишком большое
-      int maxWidth = 300;
-      while (base64Image.length > _maxBase64Length && maxWidth >= 100) {
-        debugPrint('saveImage: still too large, trying maxWidth: $maxWidth');
-        compressedBytes = await _compressImage(bytes, maxWidth: maxWidth);
-        base64Image = base64Encode(compressedBytes);
-        debugPrint('saveImage: new size: ${base64Image.length} chars');
-        maxWidth -= 50;
-      }
-      
-      // Сохраняем документ с мета  данными и изображением
-      await FirebaseFirestore.instance.collection('images').add({
-        'name': fileName,
-        'date': Timestamp.now(),
-        'author': user.displayName ?? user.email ?? 'Unknown',
-        'imageData': base64Image,
-      });
-      debugPrint('saveImage: saved to Firestore!');
-    } catch (firebaseError) {
-      debugPrint('saveImage: FIREBASE ERROR: $firebaseError');
+
+    // сжатие изображения для Firestore
+    var compressedBytes = await _compressImage(bytes, maxWidth: 400);
+    var base64Image = base64Encode(compressedBytes);
+
+    // продолжение сжатия если всё ещё слишком большое
+    int maxWidth = 300;
+    while (base64Image.length > _maxBase64Length && maxWidth >= 100) {
+      compressedBytes = await _compressImage(bytes, maxWidth: maxWidth);
+      base64Image = base64Encode(compressedBytes);
+      maxWidth -= 50;
     }
+
+    // Сохраняем документ с мета  данными и изображением
+    await FirebaseFirestore.instance.collection('images').add({
+      'name': fileName,
+      'date': Timestamp.now(),
+      'author': user.displayName ?? user.email ?? 'Unknown',
+      'imageData': base64Image,
+    });
   }
 
-  /// Сжимаем изображение до указанной максимальной ширины
-  Future<Uint8List> _compressImage(Uint8List bytes, {int maxWidth = 800}) async {
+  // сжатие изображения до указанной максимальной ширины
+  Future<Uint8List> _compressImage(
+    Uint8List bytes, {
+    int maxWidth = 800,
+  }) async {
     final codec = await ui.instantiateImageCodec(bytes);
     final frame = await codec.getNextFrame();
     final image = frame.image;
-    
+
     double scale = 1.0;
     if (image.width > maxWidth) {
       scale = maxWidth / image.width;
     }
-    
+
     final newWidth = (image.width * scale).toInt();
     final newHeight = (image.height * scale).toInt();
-    
+
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
-    
+
     canvas.drawImageRect(
       image,
       Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
       Rect.fromLTWH(0, 0, newWidth.toDouble(), newHeight.toDouble()),
       Paint()..filterQuality = FilterQuality.high,
     );
-    
+
     final picture = recorder.endRecording();
     final resizedImage = await picture.toImage(newWidth, newHeight);
-    
-    final byteData = await resizedImage.toByteData(format: ui.ImageByteFormat.png);
-    
+
+    final byteData = await resizedImage.toByteData(
+      format: ui.ImageByteFormat.png,
+    );
+
     return byteData?.buffer.asUint8List() ?? bytes;
   }
-
 }

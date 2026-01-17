@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:drawly/core/providers/auth_provider.dart';
+import 'package:drawly/core/routes/app_routes.dart';
 import 'package:drawly/core/widgets/app_button.dart';
 import 'package:drawly/core/widgets/app_input.dart';
 import 'package:drawly/core/widgets/background_layout.dart';
 import 'package:drawly/core/widgets/neon_text.dart';
-import 'package:drawly/features/main/main_screen.dart';
-import 'package:drawly/features/registration/registration_screen.dart';
 import 'package:provider/provider.dart';
 
 class AuthScreen extends StatelessWidget {
@@ -16,27 +15,13 @@ class AuthScreen extends StatelessWidget {
     final success = await authProvider.signIn();
 
     if (success && context.mounted) {
-      Navigator.of(context).pushReplacement(
-        PageRouteBuilder(
-          transitionDuration: const Duration(milliseconds: 300),
-          pageBuilder: (_, _, _) => const MainScreen(),
-          transitionsBuilder: (_, animation, _, child) =>
-              FadeTransition(opacity: animation, child: child),
-        ),
-      );
+      Navigator.of(context).pushReplacementNamed(AppRoutes.main);
     }
   }
 
   void _goToRegistration(BuildContext context) {
     context.read<AuthProvider>().clearFields();
-    Navigator.of(context).pushReplacement(
-      PageRouteBuilder(
-        transitionDuration: const Duration(milliseconds: 300),
-        pageBuilder: (_, _, _) => const RegistrationScreen(),
-        transitionsBuilder: (_, animation, _, child) =>
-            FadeTransition(opacity: animation, child: child),
-      ),
-    );
+    Navigator.of(context).pushReplacementNamed(AppRoutes.registration);
   }
 
   @override

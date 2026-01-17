@@ -12,35 +12,42 @@ class ColorPickerOverlay extends StatelessWidget {
   final void Function(Color color) onColorSelected;
   final VoidCallback onDismiss;
 
-  static const _swatches = [
-    Colors.red,
-    Colors.pink,
-    Colors.purple,
-    Colors.deepPurple,
-    Colors.indigo,
-    Colors.blue,
-    Colors.lightBlue,
-    Colors.cyan,
-    Colors.teal,
-    Colors.green,
-    Colors.lightGreen,
-    Colors.lime,
-    Colors.yellow,
-    Colors.amber,
-    Colors.orange,
-    Colors.deepOrange,
-    Colors.brown,
-    Colors.grey,
-    Colors.blueGrey,
-  ];
+  static const int _cols = 12;
+  static const int _rows = 10;
 
-  static const _shades = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900];
+  static List<Color> _generateColorPalette() {
+    final colors = <Color>[];
+    
+    for (int row = 0; row < _rows; row++) {
+      // Первая колонка - серые оттенки (от светлого к тёмному)
+      final gray = (255 * (1 - row / (_rows - 1))).round();
+      colors.add(Color.fromRGBO(gray, gray, gray, 1));
+      
+      // Остальные 11 колонок - цветовая палитра
+      for (int col = 1; col < _cols; col++) {
+        // Hue: от голубого (180) через фиолетовый, красный, оранжевый к зелёному (120)
+        // Идём: голубой -> синий -> фиолетовый -> красный -> оранжевый -> жёлтый -> зелёный
+        final hue = (180 + (col - 1) * 30) % 360;
+        
+        // Насыщенность высокая
+        const saturation = 1.0;
+        
+        // Яркость: от светлого сверху к тёмному снизу
+        final lightness = 0.85 - (row / (_rows - 1)) * 0.65;
+        
+        colors.add(HSLColor.fromAHSL(
+          1.0,
+          hue.toDouble(),
+          saturation,
+          lightness.clamp(0.2, 0.9),
+        ).toColor());
+      }
+    }
+    
+    return colors;
+  }
 
-  static final colors = [
-    Colors.white,
-    Colors.black,
-    ..._swatches.expand((swatch) => _shades.map((shade) => swatch[shade]!)),
-  ];
+  static final colors = _generateColorPalette();
 
   @override
   Widget build(BuildContext context) {
@@ -56,21 +63,27 @@ class ColorPickerOverlay extends StatelessWidget {
           child: Material(
             borderRadius: BorderRadius.circular(8),
             color: Colors.white,
-            child: SizedBox(
-              width: 216,
-              height: 180,
-              child: GridView.count(
-                crossAxisCount: 12,
-                physics: const NeverScrollableScrollPhysics(),
-                children: colors
-                    .take(120)
-                    .map(
-                      (color) => GestureDetector(
-                        onTap: () => onColorSelected(color),
-                        child: Container(color: color),
-                      ),
-                    )
-                    .toList(),
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: SizedBox(
+                width: 192,
+                height: 160,
+                child: GridView.builder(
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: _cols,
+                    mainAxisSpacing: 0,
+                    crossAxisSpacing: 0,
+                  ),
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: _cols * _rows,
+                  itemBuilder: (context, index) {
+                    final color = colors[index];
+                    return GestureDetector(
+                      onTap: () => onColorSelected(color),
+                      child: Container(color: color),
+                    );
+                  },
+                ),
               ),
             ),
           ),

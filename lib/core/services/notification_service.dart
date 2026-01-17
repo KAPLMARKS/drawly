@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 
@@ -21,7 +21,6 @@ class NotificationService {
     await _plugin.initialize(
       settings,
       onDidReceiveNotificationResponse: (response) {
-        debugPrint('Notification tapped: ${response.payload}');
       },
     );
     
@@ -30,7 +29,6 @@ class NotificationService {
 
   //уведомление об успешном сохранении изображения
   static Future<void> showSavedNotification() async {
-    try {
       const iosDetails = DarwinNotificationDetails(
         presentAlert: true,
         presentBadge: true,
@@ -50,10 +48,6 @@ class NotificationService {
         'Изображение успешно сохранено',
         details,
       );
-      debugPrint('Notification sent successfully');
-    } catch (e) {
-      debugPrint('Notification error: $e');
-    }
   }
 
   // запрос на разрешение уведомлений
@@ -62,12 +56,11 @@ class NotificationService {
         IOSFlutterLocalNotificationsPlugin>();
     
     if (iOS != null) {
-      final granted = await iOS.requestPermissions(
+      await iOS.requestPermissions(
         alert: true,
         badge: true,
         sound: true,
       );
-      debugPrint('Notification permission granted: $granted');
     }
   }
 }

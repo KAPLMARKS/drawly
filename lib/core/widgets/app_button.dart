@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:drawly/core/theme/app_colors.dart';
 import 'package:drawly/core/theme/app_fonts.dart';
 
 enum ButtonType { gradient, white }
@@ -21,27 +22,23 @@ class AppButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final backgroundColor = disabled
-        ? const Color(0xFF87858F)
-        : type == ButtonType.white
-        ? Colors.white
-        : null;
+    final backgroundColor = switch ((disabled, type)) {
+      (true, _) => AppColors.grey,
+      (false, ButtonType.white) => AppColors.white,
+      (false, _) => null,
+    };
 
-    final gradient = disabled
-        ? null
-        : type == ButtonType.gradient
-        ? const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF8924E7), Color(0xFF6A46F9)],
-          )
-        : null;
+    final gradient = switch ((disabled, type)) {
+      (true, _) => null,
+      (false, ButtonType.gradient) => AppColors.primaryGradient,
+      (false, _) => null,
+    };
 
-    final textColor = disabled
-        ? const Color(0xFF404040)
-        : type == ButtonType.gradient
-        ? Colors.white
-        : const Color(0xFF131313);
+    final textColor = switch ((disabled, type)) {
+      (true, _) => AppColors.darkGrey,
+      (false, ButtonType.gradient) => AppColors.white,
+      (false, _) => AppColors.almostBlack,
+    };
 
     return Container(
       height: 48,
@@ -52,21 +49,26 @@ class AppButton extends StatelessWidget {
         color: backgroundColor,
       ),
       child: Material(
-        color: Colors.transparent,
+        color: AppColors.transparent,
         child: InkWell(
-          onTap: (disabled || isLoading) ? null : onPressed,
+          onTap: switch ((disabled, isLoading)) {
+            (true, _) => null,
+            (_, true) => null,
+            (false, false) => onPressed,
+          },
           borderRadius: BorderRadius.circular(8),
           child: Center(
-            child: isLoading
-                ? SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator.adaptive(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(textColor),
-                    ),
-                  )
-                : Text(text, style: AppFonts.button.copyWith(color: textColor)),
+            child: switch (isLoading) {
+              true => SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator.adaptive(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(textColor),
+                  ),
+                ),
+              false => Text(text, style: AppFonts.button.copyWith(color: textColor)),
+            },
           ),
         ),
       ),

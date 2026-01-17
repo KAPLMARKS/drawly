@@ -49,16 +49,33 @@ class GalleryProvider extends ChangeNotifier {
 
       final userEmail = user.displayName ?? user.email ?? 'Unknown';
 
-      final snapshot = await FirebaseFirestore.instance
-          .collection('images')
-          .where('author', isEqualTo: userEmail)
-          .orderBy('date', descending: true)
-          .get();
+      QuerySnapshot<Map<String, dynamic>> snapshot;
+      
+      try {
+        // Пробуем с orderBy (требует индекса в Firebase)
+        snapshot = await FirebaseFirestore.instance
+            .collection('images')
+            .where('author', isEqualTo: userEmail)
+            .orderBy('date', descending: true)
+            .get();
+      } on FirebaseException catch (e) {
+        if (e.code == 'failed-precondition') {
+          // Индекс не создан - загружаем без orderBy и сортируем вручную
+          snapshot = await FirebaseFirestore.instance
+              .collection('images')
+              .where('author', isEqualTo: userEmail)
+              .get();
+        } else {
+          rethrow;
+        }
+      }
 
       _images = snapshot.docs.map(ImageItem.fromFirestore).toList();
+      // Сортируем вручную на случай, если orderBy не сработал
+      _images.sort((a, b) => b.date.compareTo(a.date));
       _state = GalleryState.loaded;
     } catch (e) {
-      debugPrint('GalleryProvider: error loading images: $e');
+      debugPrint('GalleryProvider error: $e');
       _state = GalleryState.error;
       _images = [];
     } finally {

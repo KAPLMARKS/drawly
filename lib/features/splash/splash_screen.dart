@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:drawly/features/auth/auth_screen.dart';
+import 'package:drawly/core/routes/app_routes.dart';
 import 'package:drawly/core/widgets/background_layout.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -21,14 +21,7 @@ class _SplashScreenState extends State<SplashScreen> {
 
     if (!mounted) return;
 
-    Navigator.of(context).pushReplacement(
-      PageRouteBuilder(
-        transitionDuration: const Duration(milliseconds: 300),
-        pageBuilder: (_, _, _) => const AuthScreen(),
-        transitionsBuilder: (_, animation, _, child) =>
-            FadeTransition(opacity: animation, child: child),
-      ),
-    );
+    Navigator.of(context).pushReplacementNamed(AppRoutes.auth);
   }
 
   @override
